@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image Generator</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0; text-align: center; }
+        .loader { border: 4px solid #333; border-top: 4px solid #007aff; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="loader"></div>
+    <h2 id="status">Σύνδεση με τον Server...</h2>
+    <p style="color: #888; font-size: 14px;">Βεβαιώσου ότι τρέχει το Google Colab</p>
+
+    <script>
+        // Διαβάζει το αρχείο url.txt από το ίδιο repository
+        fetch('url.txt?nocache=' + new Date().getTime())
+            .then(response => {
+                if (!response.ok) throw new Error('Δεν βρέθηκε ενεργό link');
+                return response.text();
+            })
+            .then(url => {
+                const cleanUrl = url.trim();
+                if (cleanUrl.startsWith('http')) {
+                    window.location.replace(cleanUrl);
+                } else {
+                    document.getElementById('status').innerText = 'Το Colab είναι κλειστό.';
+                }
+            })
+            .catch(err => {
+                document.getElementById('status').innerText = 'Αναμονή εκκίνησης Colab...';
+            });
+    </script>
+</body>
+</html>
