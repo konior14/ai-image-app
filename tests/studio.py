@@ -39,3 +39,21 @@ with sync_playwright() as pw:
         else: assert page.locator('a').first.get_attribute('href')=='aiimagestudio://connect?host='+host
     browser.close()
 print('Studio checks passed')
+
+# A failed install must prevent the next cell from prompting for credentials.
+from unittest.mock import patch
+import subprocess
+state = {'studio_ready': True}
+with patch('subprocess.run',side_effect=subprocess.CalledProcessError(1,'pip')):
+    try:
+        exec(''.join(cells[1]['source']),state)
+    except subprocess.CalledProcessError:
+        pass
+assert state['studio_ready'] is False
+for cell in cells[2:]:
+    try:
+        exec(''.join(cell['source']),state)
+    except RuntimeError as err:
+        assert 'εγκατάσταση' in str(err)
+    else:
+        raise AssertionError('Missing install guard')
