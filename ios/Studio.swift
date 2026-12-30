@@ -1,5 +1,5 @@
 import SwiftUI
-import SafariServices
+import WebKit
 
 @main
 struct Studio: App {
@@ -12,7 +12,6 @@ struct Session: Identifiable {
     let id = UUID()
     let url: URL
 
-    init(url: URL) { self.url = url }
 
     init?(_ text: String) {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -35,48 +34,63 @@ struct ConnectionView: View {
 
     var body: some View {
         NavigationView {
-            Form {
-                Section {
-                    Label(status, systemImage: online ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
-                        .foregroundColor(online ? .green : .secondary)
-                    if let link = Session(address) {
-                        Text(link.url.host ?? "").font(.footnote)
-                        Button("Άνοιγμα στούντιο") { session = link }
-                        Button("Έλεγχος σύνδεσης") { verify(false) }
-                    }
-                }
-                Section("Νέα συνεδρία") {
-                    Button { session = Session(url: colab) } label: {
-                        Label("Άνοιγμα Colab", systemImage: "bolt.fill")
-                    }
-                    Text("Επίλεξε GPU και Εκτέλεση όλων. Πάτησε το κουμπί επιστροφής που εμφανίζεται στο notebook. Η GPU καταναλώνει μονάδες μέχρι να τερματιστεί.")
-                    Link("Άνοιγμα στο Safari", destination: colab)
-                }
-                Section("Χειροκίνητη σύνδεση") {
-                    TextField("https://….gradio.live", text: $draft)
-                        .keyboardType(.URL).textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                    Button("Σύνδεση") { connect(draft) }.disabled(Session(draft) == nil)
-                    Button("Ανάκτηση από GitHub") {
-                        Task { await refresh() }
-                    }
-                    if !address.isEmpty {
-                        Button("Διαγραφή συνδέσμου", role: .destructive) {
-                            address = ""
-                            draft = ""
-                            verify(false)
+            if let active = session {
+                Browser(url: active.url)
+                    .id(active.id)
+                    .navigationTitle(active.url.host ?? "Studio")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("Πίσω") { session = nil }
+                        }
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Link(destination: active.url) {
+                                Image(systemName: "safari").accessibilityLabel("Άνοιγμα στον browser")
+                            }
                         }
                     }
-                }
-                Section {
-                    Text("Έλεγξε το όνομα του server πριν συνδεθείς ως studio. Για αποθήκευση κράτησε πατημένη την εικόνα και επίλεξε Αποθήκευση στις Φωτογραφίες.")
-                }
-            }.navigationTitle("AI Image Studio")
+            } else {
+                Form {
+                    Section {
+                        Label(status, systemImage: online ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right")
+                            .foregroundColor(online ? .green : .secondary)
+                        if let link = Session(address) {
+                            Text(link.url.host ?? "").font(.footnote)
+                            Button("Άνοιγμα στούντιο") { session = link }
+                            Button("Έλεγχος σύνδεσης") { verify(false) }
+                        }
+                    }
+                    Section("Νέα συνεδρία") {
+                        Link(destination: colab) {
+                            Label("Άνοιγμα Colab στον browser", systemImage: "bolt.fill")
+                        }
+                        Text("Επίλεξε GPU και Εκτέλεση όλων. Πάτησε το κουμπί επιστροφής που εμφανίζεται στο notebook. Η GPU καταναλώνει μονάδες μέχρι να τερματιστεί.")
+                    }
+                    Section("Χειροκίνητη σύνδεση") {
+                        TextField("https://….gradio.live", text: $draft)
+                            .keyboardType(.URL).textInputAutocapitalization(.never)
+                            .disableAutocorrection(true)
+                        Button("Σύνδεση") { connect(draft) }.disabled(Session(draft) == nil)
+                        Button("Ανάκτηση από GitHub") {
+                            Task { await refresh() }
+                        }
+                        if !address.isEmpty {
+                            Button("Διαγραφή συνδέσμου", role: .destructive) {
+                                address = ""
+                                draft = ""
+                                verify(false)
+                            }
+                        }
+                    }
+                    Section {
+                        Text("Έλεγξε το όνομα του server πριν συνδεθείς ως studio. Για αποθήκευση κράτησε πατημένη την εικόνα και επίλεξε Αποθήκευση στις Φωτογραφίες.")
+                    }
+                }.navigationTitle("AI Image Studio")
+            }
         }.navigationViewStyle(.stack)
-        .sheet(item: $session) { Browser(url: $0.url) }
         .onAppear { verify(true) }
         .onChange(of: phase) { value in
-            if value == .active && session == nil { verify(false) }
+            if value == .active && session == nil && !online { verify(true) }
         }
         .onOpenURL { url in
             guard url.scheme == "aiimagestudio", url.host == "connect",
@@ -129,10 +143,44 @@ struct ConnectionView: View {
     }
 }
 
-struct Browser: UIViewControllerRepresentable {
+struct Browser: UIViewRepresentable {
     let url: URL
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
+
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = context.coordinator
+        web.load(URLRequest(url: url))
+        return web
     }
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+
+    func updateUIView(_ web: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let url: URL
+        init(url: URL) { self.url = url }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard action.targetFrame?.isMainFrame != false else {
+                decisionHandler(.allow)
+                return
+            }
+            let target = action.request.url
+            let trusted = target?.scheme == "https" && target?.host == url.host && target?.port == url.port
+            decisionHandler(trusted ? .allow : .cancel)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                     withError error: Error) {
+            guard (error as NSError).code != NSURLErrorCancelled else { return }
+            webView.loadHTMLString("""
+                <meta name="viewport" content="width=device-width">
+                <p style="font:18px system-ui;padding:20px">Αποτυχία σύνδεσης. Πάτησε Πίσω και έλεγξε τη συνεδρία.</p>
+                """, baseURL: url)
+        }
+    }
 }
