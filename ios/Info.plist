@@ -11,13 +11,26 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>2.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.custom.aiimagegen</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>aiimagestudio</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>MinimumOSVersion</key>
 	<string>15.0</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Αποθήκευση της εικόνας σου στις Φωτογραφίες.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

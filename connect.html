@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="el"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AI Image Studio</title>
+<style>body{background:#121220;color:white;font:18px/1.6 system-ui;margin:12vh auto;padding:24px;max-width:460px}a{display:block;color:#16122a;background:#cabaff;border-radius:16px;text-decoration:none;padding:14px;text-align:center;margin:20px auto}p{overflow-wrap:anywhere}</style>
+<h1>AI Image Studio</h1>
+<p id="server">Μη έγκυρη συνεδρία</p>
+<script>
+const host=location.hash.slice(1)
+if(/^[a-z0-9][a-z0-9-]{0,62}\.gradio\.live$/.test(host)){
+ document.querySelector('#server').textContent='Έλεγξε ότι ο σύνδεσμος στο Colab είναι '+host
+ for(const [text,url] of [['Επιστροφή στην εφαρμογή','aiimagestudio://connect?host='+host],['Συνέχεια στον browser','https://'+host]]){
+  const a=document.createElement('a')
+  a.href=url
+  a.textContent=text
+  document.body.append(a)
+ }
+}
+</script></html>
